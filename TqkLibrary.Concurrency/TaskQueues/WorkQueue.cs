@@ -99,6 +99,16 @@ namespace TqkLibrary.Concurrency.TaskQueues
         /// </summary>
         public event Action<Exception>? OnException;
 
+        /// <summary>
+        /// Never throws: an exception thrown by an <see cref="OnException"/> handler itself is swallowed,
+        /// otherwise it would skip cleanup (ex: removing the work from running list) and stall the queue.
+        /// </summary>
+        internal void RaiseException(Exception ex)
+        {
+            try { OnException?.Invoke(ex); }
+            catch { }
+        }
+
         private int _MaxRun = 0;
         /// <summary>
         ///
@@ -179,7 +189,7 @@ namespace TqkLibrary.Concurrency.TaskQueues
             }
             catch (Exception ex)
             {
-                OnException?.Invoke(ex);
+                RaiseException(ex);
             }
             finally
             {
@@ -187,7 +197,7 @@ namespace TqkLibrary.Concurrency.TaskQueues
                 if (isCompleted)
                 {
                     try { OnRunComplete?.Invoke(); }
-                    catch (Exception ex) { OnException?.Invoke(ex); }
+                    catch (Exception ex) { RaiseException(ex); }
                 }
             }
         }
@@ -286,14 +296,14 @@ namespace TqkLibrary.Concurrency.TaskQueues
             }
             catch (Exception ex)
             {
-                OnException?.Invoke(ex);
+                RaiseException(ex);
             }
             finally
             {
                 if (queueEventArg.ShouldDispose)
                 {
                     try { work.Dispose(); }
-                    catch (Exception ex) { OnException?.Invoke(ex); }
+                    catch (Exception ex) { RaiseException(ex); }
                 }
                 lock (_lock) _Runnings.Remove(work);
                 _ = RunNewWorkAsync();//much run on threadpool
