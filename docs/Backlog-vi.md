@@ -9,6 +9,13 @@ Việc còn treo / nên làm. Mục `[Cao]` xếp đầu. Xử lý xong thì xo�
 - **Vì sao**: người gọi tưởng tài nguyên đã giải phóng (vd thoát app ngay sau `ShutDown`).
 - **Ngày ghi**: 2026-11-30
 
+### [Thấp] `Add`/`AddRange` nhận lại work đang chạy, work có thể chạy hai lần song song
+
+- **Vấn đề**: kiểm trùng chỉ dựa trên `_QueueSet` (hàng chờ), không xét `_Runnings`; work đang chạy được `Add` lại sẽ vào hàng chờ và chạy thêm lần nữa trong khi lần đầu chưa xong (cùng instance, có thể đã bị `Dispose` ở lần đầu).
+- **Vị trí**: `TqkLibrary.Concurrency/TaskQueues/WorkQueue.cs:323`, `:346`.
+- **Vì sao**: cần quyết định hành vi (từ chối trả `false`, hay cho phép chạy lại sau khi lần đầu xong); đổi hành vi công khai nên chưa tự sửa.
+- **Ngày ghi**: 2026-12-06
+
 ### [Thấp] Thiếu project unit test
 
 - **Vấn đề**: repo chỉ có `ConsoleTest` chạy tay; các nhánh tinh vi của `WorkQueue` (RunLockObject, Prioritize, OnRunComplete một lần, Cancel khi đang chạy, WaitForShutDownAsync timeout) và `WaitQueue` (MaxAccess, huỷ khi chờ, dispose hai lần) không có test tự động.
