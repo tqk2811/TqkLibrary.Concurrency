@@ -94,7 +94,7 @@ namespace TqkLibrary.Concurrency.TaskQueues
         public event WorkComplete<T>? OnWorkComplete;
         /// <summary>
         /// Raised when an internal callback throws (<see cref="OnWorkComplete"/> handler, <see cref="OnRunComplete"/> handler,
-        /// <see cref="IDisposable.Dispose"/> of a work, or the <c>SetRunLockObject</c> callback).
+        /// <see cref="IDisposable.Dispose"/> / <see cref="IWork.Cancel"/> of a work, or the <c>SetRunLockObject</c> callback).
         /// Without this the exception would be swallowed (or crash the process in older versions).
         /// </summary>
         public event Action<Exception>? OnException;
@@ -376,13 +376,13 @@ namespace TqkLibrary.Concurrency.TaskQueues
                     if (_Queues.Remove(work))
                     {
                         _QueueSet.Remove(work);
-                        work.TaskDispose();
+                        work.TaskDispose(RaiseException);
                         removed = true;
                         return true;
                     }
                     if (_Runnings.Contains(work))
                     {
-                        work.TaskCancel();
+                        work.TaskCancel(RaiseException);
                         return true;
                     }
                 }
@@ -409,13 +409,13 @@ namespace TqkLibrary.Concurrency.TaskQueues
             {
                 foreach (var q in _Queues.Where(func))
                 {
-                    q.TaskDispose();
+                    q.TaskDispose(RaiseException);
                     removes.Add(q);
                 }
                 removes.ForEach(x => { _Queues.Remove(x); _QueueSet.Remove(x); });
                 foreach (var q in _Runnings.Where(func))
                 {
-                    q.TaskCancel();
+                    q.TaskCancel(RaiseException);
                 }
             }
             //queue may become empty -> let waiter of WaitForShutDownAsync wake up
@@ -447,10 +447,10 @@ namespace TqkLibrary.Concurrency.TaskQueues
             _MaxRun = 0;
             lock (_lock)
             {
-                foreach (var queue in _Queues) queue.TaskDispose();
+                foreach (var queue in _Queues) queue.TaskDispose(RaiseException);
                 _Queues.Clear();
                 _QueueSet.Clear();
-                foreach (var running in _Runnings) running.TaskCancel();
+                foreach (var running in _Runnings) running.TaskCancel(RaiseException);
             }
             _MaxRun = maxRun;
             //queue may become empty -> let waiter of WaitForShutDownAsync wake up
